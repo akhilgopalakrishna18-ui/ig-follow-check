@@ -27,3 +27,25 @@ def test_load_text(tmp_path):
     file = tmp_path / "following.txt"
     file.write_text("@Alice\nbob, carol\n")
     assert load_usernames(file) == {"alice", "bob", "carol"}
+
+
+def test_load_html_export(tmp_path):
+    from ig_follow_check import load_usernames as load
+    file = tmp_path / "followers.html"
+    file.write_text('<a href="https://www.instagram.com/alice">alice</a>'
+                    '<a href="https://www.instagram.com/explore/">Explore</a>')
+    assert load(file) == {"alice"}
+
+
+def test_compare_snapshots():
+    from ig_follow_check import compare_snapshots
+    result = compare_snapshots({"a", "b"}, {"b", "c"})
+    assert result == {"new_followers": ["c"], "unfollowed_you": ["a"]}
+
+
+def test_html_report(tmp_path):
+    from ig_follow_check import compare, write_html_report
+    out = tmp_path / "report.html"
+    write_html_report(compare({"a"}, {"a", "b"}), 1, 2, out)
+    text = out.read_text()
+    assert "@b" in text and "Not following you back (1)" in text

@@ -35,7 +35,27 @@ Save a spreadsheet of mutuals, non-followbacks and fans:
 python3 ig_follow_check.py followers_1.json following.json -o result.csv
 ```
 
-Plain text or CSV username lists (one username per line) also work:
+HTML exports (`followers.html` / `following.html`) work too, as do plain
+text or CSV username lists (one username per line):
+
+```bash
+python3 ig_follow_check.py followers.html following.html
+```
+
+Generate a self-contained HTML report you can open in any browser:
+
+```bash
+python3 ig_follow_check.py followers_1.json following.json --html report.html
+```
+
+Kept an older export? See exactly who unfollowed you since:
+
+```bash
+python3 ig_follow_check.py followers_1.json following.json \
+  --previous-followers old_followers_1.json
+```
+
+Malayalam documentation: [README.ml.md](README.ml.md)
 
 ```bash
 python3 ig_follow_check.py examples/followers.txt examples/following.txt
