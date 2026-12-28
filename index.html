@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ig-follow-check — who doesn't follow you back?</title>
+<meta name="description" content="Find who does not follow you back on Instagram, privately in your browser, using Instagram's official data export. No login, no password, nothing is uploaded.">
+<style>
+  :root { color-scheme: light dark; --accent:#d62976; --accent2:#962fbf; --card:rgba(127,127,127,.08); --border:rgba(127,127,127,.35); }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,sans-serif; max-width:760px; margin:0 auto; padding:1.5rem 1rem 3rem; line-height:1.55; }
+  h1 { font-size:1.7rem; margin:.2rem 0 .4rem; }
+  .grad { background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { opacity:.85; margin-top:0; }
+  .privacy { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:.8rem 1rem; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin:1.2rem 0; }
+  @media (max-width:560px){ .grid{grid-template-columns:1fr;} }
+  .drop { border:2px dashed var(--border); border-radius:14px; padding:1.2rem 1rem; text-align:center; cursor:pointer; }
+  .drop:hover,.drop.over { border-color:var(--accent); }
+  .drop strong { display:block; font-size:1.05rem; }
+  .drop .file { display:block; margin-top:.4rem; font-size:.9rem; opacity:.8; word-break:break-all; }
+  .drop input { display:none; }
+  button { font:inherit; border:0; border-radius:999px; padding:.7rem 1.6rem; cursor:pointer; color:#fff; background:linear-gradient(45deg,var(--accent),var(--accent2)); font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.secondary { background:none; color:inherit; border:1px solid var(--border); }
+  .actions { display:flex; gap:.7rem; flex-wrap:wrap; align-items:center; }
+  #error { color:#d33; min-height:1.4em; }
+  .counts { display:flex; gap:1rem; flex-wrap:wrap; margin:1rem 0; }
+  .count { background:var(--card); border-radius:12px; padding:.6rem 1rem; text-align:center; }
+  .count b { display:block; font-size:1.4rem; }
+  h2 { margin-top:1.8rem; }
+  ul { list-style:none; padding:0; columns:2; }
+  @media (max-width:560px){ ul{columns:1;} }
+  li { margin:.3rem 0; break-inside:avoid; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  details { margin-top:1.5rem; }
+  footer { margin-top:2.5rem; font-size:.9rem; opacity:.75; }
+</style>
+</head>
+<body>
+<h1>📸 <span class="grad">ig-follow-check</span></h1>
+<p class="sub">Who doesn't follow you back on Instagram? Check privately, right here in your browser.<br>
+<span lang="ml">Instagram-ൽ ആരാണ് follow back ചെയ്യാത്തതെന്ന്, password ആർക്കും കൊടുക്കാതെ, ഇവിടെ തന്നെ check ചെയ്യാം.</span></p>
+
+<p class="privacy">🔒 <strong>Nothing is uploaded.</strong> Your files are read only on this device, in this page. No login, no password, no server.
+<span lang="ml">നിങ്ങളുടെ data ഈ device വിട്ട് എങ്ങും പോകില്ല.</span></p>
+
+<div class="grid">
+  <label class="drop" id="drop-followers">
+    <strong>1 · Followers file</strong>
+    <span>followers_1.json / followers.html</span>
+    <span class="file" id="name-followers">Tap to choose, or drop the file here</span>
+    <input type="file" id="file-followers" accept=".json,.html,.htm,.txt,.csv">
+  </label>
+  <label class="drop" id="drop-following">
+    <strong>2 · Following file</strong>
+    <span>following.json / following.html</span>
+    <span class="file" id="name-following">Tap to choose, or drop the file here</span>
+    <input type="file" id="file-following" accept=".json,.html,.htm,.txt,.csv">
+  </label>
+</div>
+
+<div class="actions">
+  <button id="check" disabled>Check who doesn't follow back</button>
+  <button id="download" class="secondary" hidden>Download CSV</button>
+</div>
+<p id="error" role="alert"></p>
+<div id="results"></div>
+
+<details>
+  <summary><strong>Where do I get these files?</strong> <span lang="ml">(ഈ ഫയലുകൾ എവിടെ നിന്ന് കിട്ടും?)</span></summary>
+  <ol>
+    <li>Instagram app → <strong>Settings and privacy → Accounts Centre → Your information and permissions → Download your information</strong>.</li>
+    <li>Request a download in <strong>JSON</strong> format (HTML also works) and wait for the link.</li>
+    <li>Unzip it and find <code>followers_1.json</code> and <code>following.json</code>, usually under <code>connections/followers_and_following/</code>.</li>
+    <li>Choose those two files above. That's it — no Python, no command line.</li>
+  </ol>
+</details>
+
+<footer>Open source (MIT) · <a href="https://github.com/akhilgopalakrishna18-ui/ig-follow-check">github.com/akhilgopalakrishna18-ui/ig-follow-check</a> · If it helped, a ⭐ on GitHub means a lot.</footer>
+
+<script>
+"use strict";
+const USERNAME_RE = /^[A-Za-z0-9._]{1,30}$/;
+const RESERVED = new Set(["instagram","accounts","explore","reels","stories","p","direct","about","developer","legal","privacy","terms"]);
+
+function clean(name) {
+  name = String(name || "").trim().replace(/^@/, "").trim().toLowerCase();
+  return USERNAME_RE.test(name) ? name : null;
+}
+function fromHref(href) {
+  if (!href) return null;
+  const parts = String(href).replace(/\/+$/, "").split("/");
+  return parts[parts.length - 1] || null;
+}
+function fromInstagramJson(data, out) {
+  out = out || [];
+  if (Array.isArray(data)) {
+    data.forEach(item => fromInstagramJson(item, out));
+  } else if (data && typeof data === "object") {
+    if (Array.isArray(data.string_list_data)) {
+      data.string_list_data.forEach(item => {
+        if (item && typeof item === "object") out.push(item.value || fromHref(item.href));
+      });
+      if (data.title) out.push(data.title);
+    }
+    Object.values(data).forEach(value => fromInstagramJson(value, out));
+  }
+  return out;
+}
+function parseUsernames(text, filename) {
+  const ext = (filename || "").toLowerCase().split(".").pop();
+  let raw = [];
+  if (ext === "html" || ext === "htm") {
+    raw = [...text.matchAll(/instagram\.com\/([A-Za-z0-9._]{1,30})/g)].map(m => m[1])
+      .filter(name => !RESERVED.has(name.toLowerCase()));
+  } else if (ext === "json") {
+    raw = fromInstagramJson(JSON.parse(text));
+  } else if (ext === "csv") {
+    raw = text.split(/\r?\n/).map(line => line.split(",")[0]);
+  } else {
+    raw = text.split(/[\s,;]+/);
+  }
+  return new Set(raw.map(clean).filter(Boolean));
+}
+function compare(followers, following) {
+  const sorted = set => [...set].sort();
+  return {
+    not_following_back: sorted(new Set([...following].filter(u => !followers.has(u)))),
+    mutual: sorted(new Set([...followers].filter(u => following.has(u)))),
+    fans: sorted(new Set([...followers].filter(u => !following.has(u))))
+  };
+}
+function toCsv(result) {
+  const rows = [["username", "profile_link", "category"]];
+  for (const [category, usernames] of Object.entries(result)) {
+    usernames.forEach(u => rows.push([u, "https://www.instagram.com/" + u + "/", category]));
+  }
+  return rows.map(r => r.join(",")).join("\n") + "\n";
+}
+
+if (typeof document !== "undefined" && document.getElementById) {
+  const chosen = { followers: null, following: null };
+  let lastResult = null;
+  const $ = id => document.getElementById(id);
+
+  function wire(kind) {
+    const input = $("file-" + kind), drop = $("drop-" + kind);
+    const take = file => {
+      if (!file) return;
+      chosen[kind] = file;
+      $("name-" + kind).textContent = file.name;
+      $("check").disabled = !(chosen.followers && chosen.following);
+    };
+    input.addEventListener("change", () => take(input.files[0]));
+    ["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", e => take(e.dataTransfer.files[0]));
+  }
+  wire("followers"); wire("following");
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const section = (title, usernames) =>
+    "<h2>" + esc(title) + " (" + usernames.length + ")</h2><ul>" +
+    (usernames.map(u => '<li><a href="https://www.instagram.com/' + esc(u) + '/" target="_blank" rel="noopener">@' + esc(u) + "</a></li>").join("") || "<li>None 🎉</li>") +
+    "</ul>";
+
+  $("check").addEventListener("click", async () => {
+    $("error").textContent = "";
+    try {
+      const [followersText, followingText] = await Promise.all([chosen.followers.text(), chosen.following.text()]);
+      const followers = parseUsernames(followersText, chosen.followers.name);
+      const following = parseUsernames(followingText, chosen.following.name);
+      if (!followers.size || !following.size) throw new Error("empty");
+      lastResult = compare(followers, following);
+      $("results").innerHTML =
+        '<div class="counts">' +
+        '<div class="count"><b>' + followers.size + "</b>Followers</div>" +
+        '<div class="count"><b>' + following.size + "</b>Following</div>" +
+        '<div class="count"><b>' + lastResult.not_following_back.length + "</b>Not following back</div></div>" +
+        section("Not following you back", lastResult.not_following_back) +
+        section("Mutual", lastResult.mutual) +
+        section("Fans (you don't follow back)", lastResult.fans);
+      $("download").hidden = false;
+    } catch (e) {
+      $("error").textContent = "Could not find usernames in one of the files. Check you picked followers_1.json and following.json from your Instagram export. (ഫയലുകൾ ശരിയാണോ എന്ന് നോക്കൂ.)";
+    }
+  });
+
+  $("download").addEventListener("click", () => {
+    if (!lastResult) return;
+    const url = URL.createObjectURL(new Blob([toCsv(lastResult)], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "ig-follow-check.csv"; a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+</script>
+</body>
+</html>

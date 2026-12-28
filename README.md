@@ -21,7 +21,14 @@ followers/following lists; this tool simply compares those two lists locally.
 3. Unzip it and find `followers_1.json` and `following.json`
    (usually under `connections/followers_and_following/`).
 
-## Usage
+## Easiest: web interface (no Python needed)
+
+Open `index.html` in any browser, choose your followers and following
+export files, and see the results instantly. Everything runs locally in
+your browser — no data is uploaded anywhere. Malayalam explanations are
+included on the page.
+
+## Usage (command line)
 
 Requires Python 3.9+. No dependencies.
 
